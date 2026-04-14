@@ -26,7 +26,7 @@ from tensorflow.keras.preprocessing.image import img_to_array
 # ──────────────────────────────────────────────
 # CONFIG
 # ──────────────────────────────────────────────
-CLASSES      = ["with_mask", "without_mask", "incorrect_mask"]
+CLASSES      = ["with_mask", "without_mask"]
 CLASS_COLORS = {
     "with_mask":      (0, 200, 0),    # Green
     "without_mask":   (0, 0, 220),    # Red (BGR)

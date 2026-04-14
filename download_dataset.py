@@ -27,7 +27,7 @@ import zipfile
 # CONFIG
 # ──────────────────────────────────────────────
 DATASET_DIR = "dataset"
-CLASSES = ["with_mask", "without_mask", "incorrect_mask"]
+CLASSES = ["with_mask", "without_mask"]
 
 MANUAL_INSTRUCTIONS = """
 ============================================================

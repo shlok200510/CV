@@ -1,18 +1,3 @@
-"""
-train_mask_detector.py
-----------------------
-Trains a MobileNetV2-based face mask classifier with transfer learning.
-
-Usage:
-    python train_mask_detector.py --dataset dataset --model mask_detector.h5
-
-Output files:
-    mask_detector.h5          - Saved Keras model
-    outputs/training_plot.png - Accuracy / loss curves
-    outputs/confusion_matrix.png
-    outputs/classification_report.txt
-"""
-
 import argparse
 import os
 import warnings
@@ -40,9 +25,9 @@ from tensorflow.keras.models import Model
 from tensorflow.keras.optimizers import Adam
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # HYPER-PARAMETERS
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 INIT_LR    = 1e-4
 FINETUNE_LR = 1e-5
 WARMUP_EPOCHS  = 20
@@ -60,12 +45,12 @@ def parse_args():
                     help="Output model path")
     ap.add_argument("-p", "--plot", default="outputs",
                     help="Output directory for plots")
-    return ap.parse_args()
+    return ap.parse_args([]) # Pass an empty list to ignore kernel arguments
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 1 — LOAD DATA
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def load_data(dataset_path):
     print("[INFO] Loading images from disk...")
     data, labels = [], []
@@ -92,12 +77,17 @@ def load_data(dataset_path):
     return data, labels
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 2 — ENCODE LABELS & SPLIT
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def prepare_split(data, labels):
     lb = LabelBinarizer()
     labels = lb.fit_transform(labels)
+
+    # If there are only two classes, LabelBinarizer outputs shape (N, 1)
+    # but categorical_crossentropy with a 2-neuron softmax output expects (N, 2) one-hot.
+    if len(lb.classes_) == 2:
+        labels = tf.keras.utils.to_categorical(labels, num_classes=len(lb.classes_))
 
     # Stratified 70/15/15 split
     X_train, X_temp, y_train, y_temp = train_test_split(
@@ -109,9 +99,9 @@ def prepare_split(data, labels):
     return X_train, X_val, X_test, y_train, y_val, y_test, lb
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 3 — DATA AUGMENTATION
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def build_augmentor():
     return ImageDataGenerator(
         rotation_range=20,
@@ -124,9 +114,9 @@ def build_augmentor():
     )
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 4 — BUILD MODEL
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def build_model(num_classes):
     print("[INFO] Building MobileNetV2 transfer learning model...")
 
@@ -149,9 +139,9 @@ def build_model(num_classes):
     return model, base
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 5 — TRAIN
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def train(model, base, aug, X_train, X_val, y_train, y_val):
     num_classes = y_train.shape[1]
     callbacks = [
@@ -159,7 +149,7 @@ def train(model, base, aug, X_train, X_val, y_train, y_val):
         ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=3, min_lr=1e-7)
     ]
 
-    # ── Phase 1: Warm-up (head only) ──────────────────────────────
+    # ── Phase 1: Warm-up (head only) ───────────────────
     print(f"\n[INFO] Phase 1: Warm-up training ({WARMUP_EPOCHS} epochs, head only)...")
     model.compile(
         optimizer=Adam(learning_rate=INIT_LR),
@@ -175,7 +165,7 @@ def train(model, base, aug, X_train, X_val, y_train, y_val):
         verbose=1
     )
 
-    # ── Phase 2: Fine-tune (unfreeze top layers) ──────────────────
+    # ── Phase 2: Fine-tune (unfreeze top layers) ─────────────
     print(f"\n[INFO] Phase 2: Fine-tuning ({FINETUNE_EPOCHS} epochs, unfreezing from layer 100)...")
     for layer in base.layers[100:]:
         layer.trainable = True
@@ -197,9 +187,9 @@ def train(model, base, aug, X_train, X_val, y_train, y_val):
     return H1, H2
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # STEP 6 — EVALUATE & PLOTS
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def evaluate(model, X_test, y_test, lb, plot_dir):
     os.makedirs(plot_dir, exist_ok=True)
 
@@ -267,9 +257,9 @@ def plot_training(H1, H2, plot_dir):
     print(f"[INFO] Saved training plot → {plot_path}")
 
 
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 # MAIN
-# ──────────────────────────────────────────────
+# ─────────────────────────────────
 def main():
     args = parse_args()
 
